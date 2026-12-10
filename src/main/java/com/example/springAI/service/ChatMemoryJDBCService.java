@@ -1,9 +1,11 @@
 package com.example.springAI.service;
 
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
+import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.memory.repository.jdbc.JdbcChatMemoryRepository;
 import org.springframework.ai.chat.messages.Message;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -11,26 +13,33 @@ import java.util.List;
 @Service
 public class ChatMemoryJDBCService {
 
-    @Autowired
-    ChatClient  chatClient;
+    private final ChatClient chatClient;
+    private final JdbcChatMemoryRepository repository;
 
-    @Autowired
-    JdbcChatMemoryRepository jdbcChatMemoryRepository;
+    public ChatMemoryJDBCService(ChatClient chatClient, JdbcChatMemoryRepository repository) {
+        this.repository = repository;
+        ChatMemory memory = MessageWindowChatMemory.builder()
+                .chatMemoryRepository(repository)
+                .maxMessages(10)
+                .build();
+        this.chatClient = chatClient.mutate()
+                .defaultAdvisors(MessageChatMemoryAdvisor.builder(memory).build())
+                .build();
+    }
 
-    public String chat(String request) {
+    public synchronized String chat(String conversationId, String request) {
         return chatClient.prompt()
+                .advisors(advisors -> advisors.param(ChatMemory.CONVERSATION_ID, conversationId))
                 .user(request)
                 .call()
                 .content();
     }
 
-    public List<Message> listAllChats() {
-        List<String> pastids = jdbcChatMemoryRepository.findConversationIds();
-        List<Message> byConversationId = jdbcChatMemoryRepository.findByConversationId(pastids.get(0));
-        return byConversationId;
-
+    public List<String> listConversationIds() {
+        return repository.findConversationIds();
     }
-    // findConversationIds() --> It fetches all conversation IDs stored in the chat memory table.
-    // A conversation ID is a unique identifier that groups all chat messages belonging to one logical conversation
 
+    public List<Message> getMessages(String conversationId) {
+        return repository.findByConversationId(conversationId);
+    }
 }
