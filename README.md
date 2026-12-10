@@ -19,7 +19,7 @@ When documents are loaded          For each user question
     Source documents                     User question
             │                                  │
             ▼                                  │
-  Prepare document chunks                       ├── Original question ─┐
+  Prepare document chunks                      ├── Original question ─┐
             │                                  ▼                      │
    Embed each chunk                   Embed the question              │
             │ Store text + vectors             │ Query vector         │
